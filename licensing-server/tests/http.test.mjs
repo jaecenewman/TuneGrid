@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {generateKeyPairSync,randomBytes,createHmac} from 'node:crypto';
+import {spawn} from 'node:child_process';
+import {once} from 'node:events';
+import {createServer} from 'node:net';
+test('HTTP integration authenticates exact body/path/time, issues license and supports activation',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'tg-license-')); const secret=randomBytes(32).toString('hex');
+ const {privateKey}=generateKeyPairSync('ed25519');writeFileSync(join(dir,'key.pem'),privateKey.export({type:'pkcs8',format:'pem'}));writeFileSync(join(dir,'catalog.json'),JSON.stringify({p:{edition:'Pro',type:'annual'}}));
+ const portServer=createServer();await new Promise(r=>portServer.listen(0,'127.0.0.1',r));const port=portServer.address().port;await new Promise(r=>portServer.close(r));
+ const child=spawn(process.execPath,['server.mjs'],{env:{...process.env,PORT:String(port),UPDATE_FEEDS_FILE:'',SIGNING_KEY_FILE:join(dir,'key.pem'),CATALOG_FILE:join(dir,'catalog.json'),DB_PATH:join(dir,'test.sqlite'),ENCRYPTION_KEY_HEX:randomBytes(32).toString('hex'),INTEGRATION_SECRET:secret},stdio:['ignore','pipe','pipe']});
+ try {
+ await Promise.race([once(child.stdout,'data'),new Promise((_,reject)=>setTimeout(()=>reject(new Error('Server startup timed out')),5000).unref())]);
+ const base=`http://127.0.0.1:${port}`;
+ const call=(path,input,auth=true,stamp=String(Math.floor(Date.now()/1000)))=>{const body=JSON.stringify(input);return fetch(base+path,{method:'POST',body,headers:auth?{'x-tunegrid-timestamp':stamp,'x-tunegrid-signature':createHmac('sha256',secret).update(`${stamp}\nPOST\n${path}\n${body}`).digest('hex')}:{}});};
+ const e={kind:'paid',event_id:'one',entitlement_id:'sub1',payment_id:'o1:l1:u1',order_ref:'o1',variant_id:'p',email:'test@example.com',paid_through:'2099-01-01T00:00:00Z'};
+ assert.equal((await call('/v1/integration/events',e,false)).status,401);
+ assert.equal((await call('/v1/integration/events',e,true,'1000000000')).status,401);
+ assert.equal((await call('/v1/integration/events',e)).status,200);
+ assert.equal((await call('/v1/integration/deliveries',{},false)).status,401);
+ const {deliveries}=await (await call('/v1/integration/deliveries',{})).json();assert.equal(deliveries.length,1);
+ const input={license_key:deliveries[0].license_key,edition:'Pro',device_id:'test-device'};
+ const a=await call('/v1/activate',input,false);assert.equal(a.status,200);const activation=await a.json();assert.ok(activation.receipt);
+ const second={...input,device_id:'second-device'};const activation2=await (await call('/v1/activate',second,false)).json();
+ const clients=[{...input,activation_token:activation.activation_token,session_id:'race-1'},{...second,activation_token:activation2.activation_token,session_id:'race-2'}];
+ const attempts=await Promise.all(clients.map(c=>call('/v1/refresh',c,false)));
+ assert.deepEqual(attempts.map(r=>r.status),[200,200]);
+ assert.equal((await call('/v1/activate',{...input,device_id:'third'},false)).status,409);
+ assert.equal((await call('/v1/sessions/start',clients[0],false)).status,410);
+ const request={...clients[0],platform:'mac',current_version:'1.1.0-beta.10.195'};
+ const update=await call('/v1/updates/check',request,false);assert.equal(update.status,200);assert.equal((await update.json()).status,'not_configured');
+ assert.equal((await call('/v1/updates/check',{...request,activation_token:'wrong'},false)).status,400);
+ assert.equal((await call('/v1/deactivate',clients[0],false)).status,200);
+ assert.equal((await call('/v1/activate',{...input,device_id:'third'},false)).status,200);
+ assert.equal((await fetch(base+'/v1/public-key')).status,200);
+ } finally {const ended=once(child,'exit');child.kill();await ended;rmSync(dir,{recursive:true,force:true});}
+});

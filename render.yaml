@@ -1,0 +1,30 @@
+# STAGING ONLY. Review Render's displayed charges before creating this service.
+services:
+  - type: web
+    name: tunegrid-pro-licensing-staging
+    runtime: node
+    rootDir: licensing-server
+    region: oregon
+    plan: starter
+    numInstances: 1
+    buildCommand: node --test tests/*.test.mjs
+    startCommand: node render-start.mjs
+    healthCheckPath: /health
+    autoDeployTrigger: off
+    disk:
+      name: licensing-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: DB_PATH
+        value: /var/data/licenses.sqlite
+      - key: SIGNING_KEY_FILE
+        value: /etc/secrets/tunegrid-signing.pem
+      - key: CATALOG_FILE
+        value: ./catalog.staging.json
+      - key: ENCRYPTION_KEY_HEX
+        sync: false
+      - key: INTEGRATION_SECRET
+        sync: false

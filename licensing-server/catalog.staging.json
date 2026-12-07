@@ -1,0 +1,10 @@
+{
+  "TEST-PRO-ANNUAL": {
+    "edition": "Pro",
+    "type": "annual"
+  },
+  "TEST-PRO-LIFETIME": {
+    "edition": "Pro",
+    "type": "lifetime"
+  }
+}

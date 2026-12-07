@@ -1,0 +1,37 @@
+TuneGrid Pro — Render staging preparation, December 7, 2026
+
+This folder is ready to place in a dedicated private GitHub repository for staging.
+No private keys, license keys, databases, or customer data are included.
+No Render service has been created and no hosting charge has been approved.
+
+1. Finish Render email verification and connect the GitHub account containing the
+   new private licensing repository. Do not upload the entire TuneGrid workspace.
+2. Review the supplied Blueprint: one Starter Node web service in Oregon, 1 GB
+   persistent disk, Node 24.22.3, /health, manual deployments. Review current Render
+   pricing before creation. Use the provided onrender.com HTTPS address initially.
+3. Add a Secret File named tunegrid-signing.pem and set the two secret environment
+   variables requested by the Blueprint. These must be provisioned securely; do not
+   place their values in GitHub, chat, or the app. This bundle contains NO values.
+4. Decide explicitly whether to migrate the existing local test identity/database
+   or create fresh hosted staging keys and rebuild the apps with the new public pin.
+   Never start both local and hosted writable copies of the same license database.
+   Your current beta key will not automatically exist in an empty hosted database.
+5. Deploy only after secrets and persistent storage are set. Verify HTTPS health,
+   HMAC rejection, activation, renewal, deactivation and persistence across restart.
+6. Configure consistent encrypted off-service SQLite backups with a restore test,
+   external health monitoring, and per-client edge/proxy rate limits before outside
+   beta. Current rate limiting uses the direct socket address, so behind Render's
+   proxy it can aggregate multiple clients. Do not blindly trust forwarded headers.
+7. Update both native apps to the hosted HTTPS endpoint and intended pinned key,
+   then repeat the physical-machine licensing tests before distribution.
+
+This staging catalog enables only TEST-PRO-ANNUAL and TEST-PRO-LIFETIME. It does not
+verify Shopify payments. No customer-accessible mark-paid bypass exists; normalized
+integration events require HMAC authentication. PA is unchanged.
+
+Do not point customer checkout at this service until the verified Shopify connector,
+key delivery, recovery, monitoring and backups are complete. Production catalog
+mapping and secrets must be isolated from staging. This is not a sales launch.
+
+Reference: https://render.com/docs/web-services
+Reference: https://render.com/docs/blueprint-spec

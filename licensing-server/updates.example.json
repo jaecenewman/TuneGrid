@@ -1,0 +1,16 @@
+{
+  "Pro": {
+    "enabled": false,
+    "owner": "jaecenewman",
+    "repo": "TuneGrid",
+    "tag_prefix": "pro-v",
+    "assets": {"mac": "TuneGrid-Pro-Mac.zip", "windows-x64": "TuneGrid-Pro-Windows-Setup.exe"}
+  },
+  "PA": {
+    "enabled": false,
+    "owner": "jaecenewman",
+    "repo": "TuneGrid",
+    "tag_prefix": "pa-v",
+    "assets": {"mac": "TuneGrid-PA-Mac.zip", "windows-x64": "TuneGrid-PA-Windows-Setup.exe"}
+  }
+}
